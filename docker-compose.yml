@@ -12,7 +12,7 @@ services:
       - db:/var/lib/postgresql/data
 
   app:
-    image: ghcr.io/tt-rss/tt-rss@sha256:10a5bb3d1b7bfdc146628eea77bca337153ec8c8dcad58982be50e434901c839
+    image: ghcr.io/tt-rss/tt-rss@sha256:f998c0097ebd1346bbe5911d58e4075d02ee8782b17004df85c843daec4d138a
     restart: unless-stopped
     env_file:
       - .env
@@ -23,7 +23,7 @@ services:
       - db
 
   backups:
-    image: ghcr.io/tt-rss/tt-rss@sha256:10a5bb3d1b7bfdc146628eea77bca337153ec8c8dcad58982be50e434901c839
+    image: ghcr.io/tt-rss/tt-rss@sha256:f998c0097ebd1346bbe5911d58e4075d02ee8782b17004df85c843daec4d138a
     restart: unless-stopped
     env_file:
       - .env
@@ -35,7 +35,7 @@ services:
     command: /opt/tt-rss/dcron.sh -f
 
   updater:
-    image: ghcr.io/tt-rss/tt-rss@sha256:10a5bb3d1b7bfdc146628eea77bca337153ec8c8dcad58982be50e434901c839
+    image: ghcr.io/tt-rss/tt-rss@sha256:f998c0097ebd1346bbe5911d58e4075d02ee8782b17004df85c843daec4d138a
     restart: unless-stopped
     env_file:
       - .env
@@ -47,7 +47,7 @@ services:
     command: /opt/tt-rss/updater.sh
 
   web-nginx:
-    image: ghcr.io/tt-rss/tt-rss-web-nginx@sha256:79233073881ef0c2be969c05ab4be4e732d124d0758cb02ca1cfacb18ee4e390
+    image: ghcr.io/tt-rss/tt-rss-web-nginx@sha256:ca017324657717478bad5d369deb85e3f512e759fda06cf3a5ace81798ad0ade
     restart: unless-stopped
     env_file:
       - .env
