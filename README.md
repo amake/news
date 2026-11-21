@@ -23,4 +23,6 @@ This directory is the replacement Compose configuration for the legacy
 The private `.env` is intentionally ignored by git. It should retain the
 existing database credentials and URL settings; use `.env.example` as the
 tracked template. The Compose images and service layout follow the current
-tt-rss installation guide, with backups enabled.
+tt-rss installation guide, with backups enabled. Image references are pinned
+to the digests verified on the server; update them deliberately after reviewing
+the upstream release and security advisories.
