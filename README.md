@@ -1,28 +1,75 @@
-# tt-rss deployment
+# tt-rss
 
-This directory is the replacement Compose configuration for the legacy
-`/root/ttrss-docker-compose` installation on `news`.
+This directory contains a Docker Compose deployment of
+[tt-rss](https://tt-rss.org/). It runs PostgreSQL, the tt-rss application and
+updater, an nginx frontend, and a weekly backup service.
 
-## Migration plan
+## Requirements
 
-1. Keep the legacy containers stopped and preserve the old Docker volumes.
-2. Take one final logical PostgreSQL backup from the legacy PostgreSQL 12
-   container, and copy the latest `plugins.local` backup. The existing
-   `ttrss-backup-20261114.sql.gz` and matching tar backup are already valid
-   rollback inputs.
-3. Start this Compose project with a new PostgreSQL 17 volume. Do not mount
-   the old PostgreSQL 12 data directory into PostgreSQL 17.
-4. Restore the logical dump into the new database, restore `plugins.local`
-   into the new app volume, and start `app`/`updater` so tt-rss can apply any
-   schema migration.
-5. Start `web-nginx`, verify all services and logs, then test login, feeds,
-   preferences, plugins, and the reverse-proxied URL.
-6. Keep the old volumes and backup files until the new deployment has been
-   validated; only then remove the legacy checkout or old volumes.
+- Docker Engine
+- Docker Compose v2
+- A reverse proxy or a directly accessible HTTP port
 
-The private `.env` is intentionally ignored by git. It should retain the
-existing database credentials and URL settings; use `.env.example` as the
-tracked template. The Compose images and service layout follow the current
-tt-rss installation guide, with backups enabled. Image references are pinned
-to the digests verified on the server; update them deliberately after reviewing
-the upstream release and security advisories.
+The images are pinned to immutable registry digests. Review upstream releases
+and security advisories before changing those references.
+
+## Configuration
+
+Copy the example environment file and edit it:
+
+```sh
+cp .env.example .env
+chmod 600 .env
+```
+
+Set a strong private value for `TTRSS_DB_PASS`. Configure
+`TTRSS_SELF_URL_PATH` to the complete URL at which tt-rss is served, and set
+`HTTP_PORT` to the local address and port exposed by the frontend.
+
+Additional tt-rss settings may be supplied in `.env` using `TTRSS_*`
+variables. Local PHP configuration snippets can be placed in `config.d/`.
+
+## Running
+
+Start the deployment:
+
+```sh
+docker compose up -d
+```
+
+Check service status and logs:
+
+```sh
+docker compose ps
+docker compose logs -f app
+```
+
+The application is served under `/tt-rss/` by default. When using a reverse
+proxy, forward the original `Host`, client address, and `X-Forwarded-Proto`
+headers.
+
+## Backups
+
+The `backups` service creates weekly database and local-plugin backups in the
+`backups` Docker volume. To create one immediately:
+
+```sh
+docker compose exec backups /etc/periodic/weekly/backup
+```
+
+Verify backup files and periodically test restoring one into a separate
+environment.
+
+## Updating
+
+Image references are intentionally pinned. To update, review the new tt-rss,
+nginx, and PostgreSQL images, replace their digests in
+`docker-compose.yml`, then run:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+Review the service logs after each update. If tt-rss reports a database schema
+upgrade, follow its instructions before resuming normal use.
