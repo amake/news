@@ -61,7 +61,9 @@ The `backups` service creates weekly database and local-plugin backups in the
 docker compose exec backups /etc/periodic/weekly/backup
 ```
 
-Verify backup files and periodically test restoring one into a separate
+From the local repository, `make backup` creates a backup and downloads it to
+`~/Downloads/tt-rss/`. See [RUNBOOK.md](RUNBOOK.md) for VM administration and
+recovery procedures. Periodically test restoring a backup into a separate
 environment.
 
 ## Updating

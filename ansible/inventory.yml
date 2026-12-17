@@ -1,0 +1,6 @@
+all:
+  hosts:
+    news:
+      ansible_host: news
+      ansible_user: amake
+      ansible_python_interpreter: /usr/bin/python3

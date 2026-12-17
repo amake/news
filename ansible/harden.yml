@@ -1,0 +1,107 @@
+---
+- name: Harden the tt-rss host
+  hosts: news
+  gather_facts: false
+  become: true
+  vars:
+    admin_user: amake
+
+  tasks:
+    - name: Require the named administrator connection before disabling root SSH
+      ansible.builtin.assert:
+        that:
+          - ansible_user == admin_user
+        fail_msg: >-
+          Connect as {{ admin_user }} and verify sudo access before applying
+          host hardening.
+
+    - name: Ensure UFW is installed without loading the apt Python module
+      ansible.builtin.raw: |
+        if ! command -v ufw >/dev/null 2>&1; then
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y ufw
+        fi
+      register: ufw_install
+      changed_when: "ufw_install.stdout | trim != ''"
+
+    - name: Enable IPv6 firewall rules
+      ansible.builtin.lineinfile:
+        path: /etc/default/ufw
+        regexp: "^IPV6="
+        line: "IPV6=yes"
+
+    - name: Allow SSH before enabling the firewall
+      ansible.builtin.command: ufw allow 22/tcp
+      register: ufw_ssh
+      changed_when: "'Rule added' in ufw_ssh.stdout"
+
+    - name: Allow HTTP before enabling the firewall
+      ansible.builtin.command: ufw allow 80/tcp
+      register: ufw_http
+      changed_when: "'Rule added' in ufw_http.stdout"
+
+    - name: Allow HTTPS before enabling the firewall
+      ansible.builtin.command: ufw allow 443/tcp
+      register: ufw_https
+      changed_when: "'Rule added' in ufw_https.stdout"
+
+    - name: Set the default inbound firewall policy
+      ansible.builtin.command: ufw default deny incoming
+      register: ufw_inbound
+      changed_when: "'Default incoming policy changed' in ufw_inbound.stdout"
+
+    - name: Set the default outbound firewall policy
+      ansible.builtin.command: ufw default allow outgoing
+      register: ufw_outbound
+      changed_when: "'Default outgoing policy changed' in ufw_outbound.stdout"
+
+    - name: Check current firewall status
+      ansible.builtin.command: ufw status
+      register: ufw_status
+      changed_when: false
+
+    - name: Enable UFW after allowing required ports
+      ansible.builtin.command: ufw --force enable
+      when: "'Status: inactive' in ufw_status.stdout"
+
+    - name: Configure key-only SSH and disable direct root login
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/00-tt-rss-hardening.conf
+        content: |
+          PermitRootLogin no
+          PasswordAuthentication no
+          PubkeyAuthentication yes
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload SSH
+
+    - name: Validate the complete SSH configuration
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+
+    - name: Read effective SSH authentication settings
+      ansible.builtin.command: /usr/sbin/sshd -T
+      register: sshd_effective
+      changed_when: false
+
+    - name: Assert effective SSH authentication settings
+      ansible.builtin.assert:
+        that:
+          - "'permitrootlogin no' in sshd_effective.stdout_lines"
+          - "'passwordauthentication no' in sshd_effective.stdout_lines"
+          - "'pubkeyauthentication yes' in sshd_effective.stdout_lines"
+
+    - name: Install the restricted manual backup exporter
+      ansible.builtin.copy:
+        src: files/tt-rss-backup-export
+        dest: /usr/local/sbin/tt-rss-backup-export
+        owner: root
+        group: root
+        mode: "0750"
+
+  handlers:
+    - name: Reload SSH
+      ansible.builtin.service:
+        name: ssh
+        state: reloaded

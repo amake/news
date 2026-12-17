@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+/usr/bin/docker compose -f /root/news/docker-compose.yml exec -T backups \
+  /etc/periodic/weekly/backup >/dev/null
+/usr/bin/docker compose -f /root/news/docker-compose.yml exec -T backups sh -ec '
+  cd /backups
+  backup_date=$(date -u +%Y%m%d)
+  sql_archive="ttrss-backup-${backup_date}.sql.gz"
+  files_archive="ttrss-backup-${backup_date}.tar.gz"
+  gzip -t "$sql_archive" "$files_archive"
+  tar -tzf "$files_archive" >/dev/null
+  tar -czf - "$sql_archive" "$files_archive"
+'

@@ -1,0 +1,65 @@
+---
+- name: Create the named administrator before SSH hardening
+  hosts: news
+  gather_facts: false
+  become: true
+  vars:
+    admin_user: amake
+
+  tasks:
+    - name: Require the current root SSH connection for bootstrap
+      ansible.builtin.assert:
+        that:
+          - ansible_user == "root"
+        fail_msg: >-
+          Bootstrap must use the existing root connection:
+          ansible-playbook ansible/bootstrap.yml -e ansible_user=root
+
+    - name: Create the named administrator
+      ansible.builtin.user:
+        name: "{{ admin_user }}"
+        groups: sudo
+        append: true
+        shell: /bin/bash
+        create_home: true
+        password_lock: true
+
+    - name: Create the administrator SSH directory
+      ansible.builtin.file:
+        path: "/home/{{ admin_user }}/.ssh"
+        state: directory
+        owner: "{{ admin_user }}"
+        group: "{{ admin_user }}"
+        mode: "0700"
+
+    - name: Check that root has authorized SSH keys
+      ansible.builtin.stat:
+        path: /root/.ssh/authorized_keys
+      register: root_authorized_keys
+
+    - name: Require root authorized keys for account migration
+      ansible.builtin.assert:
+        that:
+          - root_authorized_keys.stat.exists
+          - root_authorized_keys.stat.size > 0
+        fail_msg: >-
+          No root authorized_keys file was found. Install the intended public
+          key for {{ admin_user }} before continuing.
+
+    - name: Copy the existing public keys to the named administrator
+      ansible.builtin.copy:
+        src: /root/.ssh/authorized_keys
+        dest: "/home/{{ admin_user }}/.ssh/authorized_keys"
+        remote_src: true
+        owner: "{{ admin_user }}"
+        group: "{{ admin_user }}"
+        mode: "0600"
+
+    - name: Grant the administrator passwordless sudo for Ansible operations
+      ansible.builtin.copy:
+        dest: "/etc/sudoers.d/90-{{ admin_user }}"
+        content: "{{ admin_user }} ALL=(ALL:ALL) NOPASSWD: ALL\n"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
