@@ -26,6 +26,10 @@ Set a strong private value for `TTRSS_DB_PASS`. Configure
 `TTRSS_SELF_URL_PATH` to the complete URL at which tt-rss is served, and set
 `HTTP_PORT` to the local address and port exposed by the frontend.
 
+The app is configured to use `TTRSS_SELF_URL_PATH` when generating links, rather
+than deriving its URL from request headers. The frontend receives no `.env`
+variables, and its container masks the local plugin's `.git` metadata.
+
 Additional tt-rss settings may be supplied in `.env` using `TTRSS_*`
 variables. Local PHP configuration snippets can be placed in `config.d/`.
 

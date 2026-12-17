@@ -16,6 +16,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      TTRSS_FORCE_SELF_URL_PATH_USAGE: "true"
     volumes:
       - app:/var/www/html
       - ./config.d:/opt/tt-rss/config.d:ro
@@ -49,12 +51,13 @@ services:
   web-nginx:
     image: ghcr.io/tt-rss/tt-rss-web-nginx@sha256:3b75ad49369a4efe7ecd01ec1c996f9d745f4eafc24ede7a18c2b5a062cc0f95
     restart: unless-stopped
-    env_file:
-      - .env
     ports:
       - ${HTTP_PORT}:80
     volumes:
       - app:/var/www/html:ro
+    # Mask plugin Git metadata from the static web root.
+    tmpfs:
+      - /var/www/html/tt-rss/plugins.local/nginx_xaccel/.git
     depends_on:
       - app
 
